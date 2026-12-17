@@ -6,7 +6,11 @@ from pathlib import Path
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
-from cv_parser import extract_text_from_pdf
+from pydantic import BaseModel
+
+from backend.analyzer import analyze
+
+from backend.cv_parser import extract_text_from_pdf
 
 
 # Configure logging
@@ -17,6 +21,10 @@ logger = logging.getLogger(__name__)
 DB_PATH = Path(__file__).parent / "copilot.db"
 
 app = FastAPI(title="Job Copilot API")
+
+class AnalyzeRequest(BaseModel):
+    cv_id: int
+    job_description: str
 
 
 # CORS configuration
@@ -178,3 +186,22 @@ def list_cvs():
 
     finally:
         conn.close()
+
+@app.post("/analyze")
+def analyze_cv(request: AnalyzeRequest):
+    conn = get_connection()
+    row = conn.execute(
+        "SELECT text FROM cvs WHERE id = ?", (request.cv_id,)
+    ).fetchone()
+    conn.close()
+
+    if row is None:
+        raise HTTPException(status_code=404, detail="CV not found.")
+
+    try:
+        return analyze(row[0], request.job_description)
+    except Exception:
+        raise HTTPException(
+            status_code=502,
+            detail="The AI service failed. Please try again in a moment.",
+        )
