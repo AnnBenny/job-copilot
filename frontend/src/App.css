@@ -60,3 +60,18 @@ textarea {
   background: #bbb;
   cursor: not-allowed;
 }
+
+.error {
+  border-color: #fca5a5;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.preview {
+  white-space: pre-wrap;
+  background: #f3f4f6;
+  padding: 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  margin: 8px 0 0;
+}

@@ -1,20 +1,57 @@
 import { useState } from 'react'
 import './App.css'
 
+const API_URL = 'http://127.0.0.1:8000'
+
 function App() {
   const [cvFile, setCvFile] = useState(null)
   const [jobDescription, setJobDescription] = useState('')
-  const [submitted, setSubmitted] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [result, setResult] = useState(null)
+  const [error, setError] = useState('')
 
   function handleFileChange(event) {
     const file = event.target.files[0]
     setCvFile(file || null)
-    setSubmitted(false)
+    setResult(null)
+    setError('')
   }
 
-  function handleAnalyze() {
-    setSubmitted(true)
+  async function handleAnalyze() {
+  setLoading(true)
+  setResult(null)
+  setError('')
+
+  const formData = new FormData()
+  formData.append('file', cvFile)
+
+  const controller = new AbortController()
+  const timeoutId = setTimeout(() => controller.abort(), 30000)
+
+  try {
+    const response = await fetch(`${API_URL}/upload-cv`, {
+      method: 'POST',
+      body: formData,
+      signal: controller.signal,
+    })
+    const data = await response.json()
+
+    if (!response.ok) {
+      setError(data.detail || 'Something went wrong.')
+    } else {
+      setResult(data)
+    }
+  } catch (err) {
+    setError(
+      err.name === 'AbortError'
+        ? 'The server took too long to respond.'
+        : 'Could not reach the backend. Is it running?'
+    )
+  } finally {
+    clearTimeout(timeoutId)
+    setLoading(false)
   }
+}
 
   const canAnalyze = cvFile !== null && jobDescription.trim().length > 0
 
@@ -50,18 +87,21 @@ function App() {
       <button
         className="analyze-button"
         onClick={handleAnalyze}
-        disabled={!canAnalyze}
+        disabled={!canAnalyze || loading}
       >
-        Analyze
+        {loading ? 'Uploading...' : 'Analyze'}
       </button>
 
-      {submitted && (
+      {error && <div className="card error">{error}</div>}
+
+      {result && (
         <div className="card result">
           <p>
-            Ready to analyze <strong>{cvFile.name}</strong> against a job
-            description of {jobDescription.length} characters.
+            <strong>CV saved.</strong> {result.filename} (id {result.id},{' '}
+            {result.characters} characters read)
           </p>
-          <p className="hint">Results will appear here once the backend is connected.</p>
+          <p className="hint">Start of the text we read from your CV:</p>
+          <pre className="preview">{result.preview}</pre>
         </div>
       )}
     </div>
