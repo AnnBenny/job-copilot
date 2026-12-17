@@ -3,6 +3,11 @@ import './App.css'
 
 const API_URL = 'http://127.0.0.1:8000'
 
+// The backend sends error messages in "detail". Make sure we only show text.
+function errorMessage(data, fallback) {
+  return typeof data.detail === 'string' ? data.detail : fallback
+}
+
 function App() {
   const [cvFile, setCvFile] = useState(null)
   const [jobDescription, setJobDescription] = useState('')
@@ -18,40 +23,46 @@ function App() {
   }
 
   async function handleAnalyze() {
-  setLoading(true)
-  setResult(null)
-  setError('')
+    setLoading(true)
+    setResult(null)
+    setError('')
 
-  const formData = new FormData()
-  formData.append('file', cvFile)
+    try {
+      // Step 1: upload the CV. The backend saves it and replies with an id.
+      const formData = new FormData()
+      formData.append('file', cvFile)
+      const uploadResponse = await fetch(`${API_URL}/upload-cv`, {
+        method: 'POST',
+        body: formData,
+      })
+      const uploadData = await uploadResponse.json()
+      if (!uploadResponse.ok) {
+        setError(errorMessage(uploadData, 'Could not upload the CV.'))
+        return
+      }
 
-  const controller = new AbortController()
-  const timeoutId = setTimeout(() => controller.abort(), 30000)
+      // Step 2: ask the backend to analyze that CV against the job description.
+      const analyzeResponse = await fetch(`${API_URL}/analyze`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          cv_id: uploadData.id,
+          job_description: jobDescription,
+        }),
+      })
+      const analyzeData = await analyzeResponse.json()
+      if (!analyzeResponse.ok) {
+        setError(errorMessage(analyzeData, 'The analysis failed.'))
+        return
+      }
 
-  try {
-    const response = await fetch(`${API_URL}/upload-cv`, {
-      method: 'POST',
-      body: formData,
-      signal: controller.signal,
-    })
-    const data = await response.json()
-
-    if (!response.ok) {
-      setError(data.detail || 'Something went wrong.')
-    } else {
-      setResult(data)
+      setResult(analyzeData)
+    } catch {
+      setError('Could not reach the backend. Is it running?')
+    } finally {
+      setLoading(false)
     }
-  } catch (err) {
-    setError(
-      err.name === 'AbortError'
-        ? 'The server took too long to respond.'
-        : 'Could not reach the backend. Is it running?'
-    )
-  } finally {
-    clearTimeout(timeoutId)
-    setLoading(false)
   }
-}
 
   const canAnalyze = cvFile !== null && jobDescription.trim().length > 0
 
@@ -89,19 +100,32 @@ function App() {
         onClick={handleAnalyze}
         disabled={!canAnalyze || loading}
       >
-        {loading ? 'Uploading...' : 'Analyze'}
+        {loading ? 'Analyzing...' : 'Analyze'}
       </button>
 
       {error && <div className="card error">{error}</div>}
 
       {result && (
         <div className="card result">
-          <p>
-            <strong>CV saved.</strong> {result.filename} (id {result.id},{' '}
-            {result.characters} characters read)
-          </p>
-          <p className="hint">Start of the text we read from your CV:</p>
-          <pre className="preview">{result.preview}</pre>
+          <h2>Match score</h2>
+          <div className="score">{result.score}%</div>
+          <div className="bar">
+            <div className="bar-fill" style={{ width: `${result.score}%` }} />
+          </div>
+
+          <h3>Skills you have</h3>
+          <ul className="tags">
+            {result.matched.map((skill) => (
+              <li key={skill} className="tag tag-match">{skill}</li>
+            ))}
+          </ul>
+
+          <h3>Skills to add</h3>
+          <ul className="tags">
+            {result.missing.map((skill) => (
+              <li key={skill} className="tag tag-missing">{skill}</li>
+            ))}
+          </ul>
         </div>
       )}
     </div>

@@ -75,3 +75,56 @@ textarea {
   font-size: 13px;
   margin: 8px 0 0;
 }
+
+.result h2,
+.result h3 {
+  margin: 0 0 8px;
+}
+
+.result h3 {
+  margin-top: 20px;
+  font-size: 16px;
+}
+
+.score {
+  font-size: 40px;
+  font-weight: 700;
+  color: #4f46e5;
+}
+
+.bar {
+  height: 10px;
+  background: #e5e7eb;
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  background: #4f46e5;
+}
+
+.tags {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tag {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 14px;
+}
+
+.tag-match {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.tag-missing {
+  background: #fee2e2;
+  color: #991b1b;
+}
