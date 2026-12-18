@@ -1,17 +1,14 @@
-
-import sqlite3
 import logging
+import sqlite3
 from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-
 from pydantic import BaseModel
 
 from backend.analyzer import analyze
-
 from backend.cv_parser import extract_text_from_pdf
-
+from backend.writer import write_application
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -21,6 +18,7 @@ logger = logging.getLogger(__name__)
 DB_PATH = Path(__file__).parent / "copilot.db"
 
 app = FastAPI(title="Job Copilot API")
+
 
 class AnalyzeRequest(BaseModel):
     cv_id: int
@@ -68,6 +66,21 @@ def create_tables():
 
 
 create_tables()
+
+
+# Find a saved CV's text by its id
+def get_cv_text(cv_id: int) -> str:
+    conn = get_connection()
+    try:
+        row = conn.execute(
+            "SELECT text FROM cvs WHERE id = ?", (cv_id,)
+        ).fetchone()
+    finally:
+        conn.close()
+
+    if row is None:
+        raise HTTPException(status_code=404, detail="CV not found.")
+    return row[0]
 
 
 # Home route
@@ -187,20 +200,31 @@ def list_cvs():
     finally:
         conn.close()
 
+
+# Match score and skills
 @app.post("/analyze")
 def analyze_cv(request: AnalyzeRequest):
-    conn = get_connection()
-    row = conn.execute(
-        "SELECT text FROM cvs WHERE id = ?", (request.cv_id,)
-    ).fetchone()
-    conn.close()
-
-    if row is None:
-        raise HTTPException(status_code=404, detail="CV not found.")
+    cv_text = get_cv_text(request.cv_id)
 
     try:
-        return analyze(row[0], request.job_description)
+        return analyze(cv_text, request.job_description)
     except Exception:
+        logger.exception("Analysis failed")
+        raise HTTPException(
+            status_code=502,
+            detail="The AI service failed. Please try again in a moment.",
+        )
+
+
+# Tailored CV bullets and cover letter
+@app.post("/generate")
+def generate_application(request: AnalyzeRequest):
+    cv_text = get_cv_text(request.cv_id)
+
+    try:
+        return write_application(cv_text, request.job_description)
+    except Exception:
+        logger.exception("Writing the application failed")
         raise HTTPException(
             status_code=502,
             detail="The AI service failed. Please try again in a moment.",
