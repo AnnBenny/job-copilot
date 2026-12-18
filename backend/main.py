@@ -6,6 +6,8 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from backend import tracker
+
 from backend.analyzer import analyze
 from backend.cv_parser import extract_text_from_pdf
 from backend.writer import write_application
@@ -37,6 +39,8 @@ app.add_middleware(
     allow_credentials=True,
 )
 
+app.include_router(tracker.router)
+
 
 # Database connection
 def get_connection():
@@ -66,6 +70,7 @@ def create_tables():
 
 
 create_tables()
+tracker.create_tables()
 
 
 # Find a saved CV's text by its id
