@@ -1,7 +1,7 @@
 import logging
 import sqlite3
 from pathlib import Path
-
+from fastapi.staticfiles import StaticFiles
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -87,11 +87,6 @@ def get_cv_text(cv_id: int) -> str:
         raise HTTPException(status_code=404, detail="CV not found.")
     return row[0]
 
-
-# Home route
-@app.get("/")
-def home():
-    return {"message": "Backend is running"}
 
 
 # Upload CV route
@@ -234,3 +229,8 @@ def generate_application(request: AnalyzeRequest):
             status_code=502,
             detail="The AI service failed. Please try again in a moment.",
         )
+
+
+FRONTEND_DIR = Path(__file__).parent.parent / "frontend" / "dist"
+if FRONTEND_DIR.exists():
+    app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")

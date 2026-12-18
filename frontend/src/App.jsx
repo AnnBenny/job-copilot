@@ -2,7 +2,7 @@ import { useState } from 'react'
 import './App.css'
 import Tracker from './Tracker'
 
-const API_URL = 'http://127.0.0.1:8000'
+const API_URL = import.meta.env.PROD ? '' : 'http://127.0.0.1:8000'
 const STATUSES = ['Saved', 'Applied', 'Interview', 'Offer', 'Rejected']
 
 // The backend sends error messages in "detail". Make sure we only show text.
