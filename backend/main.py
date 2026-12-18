@@ -1,7 +1,6 @@
 import logging
 import sqlite3
 from pathlib import Path
-from fastapi.staticfiles import StaticFiles
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -21,6 +20,11 @@ DB_PATH = Path(__file__).parent / "copilot.db"
 
 app = FastAPI(title="Job Copilot API")
 
+
+
+@app.get("/")
+def home():
+    return {"message": "Hello World"}
 
 class AnalyzeRequest(BaseModel):
     cv_id: int
@@ -231,6 +235,3 @@ def generate_application(request: AnalyzeRequest):
         )
 
 
-FRONTEND_DIR = Path(__file__).parent.parent / "frontend" / "dist"
-if FRONTEND_DIR.exists():
-    app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
